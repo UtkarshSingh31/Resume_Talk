@@ -135,7 +135,7 @@ const WORKFLOW_NODES = [
   { id: 'ats', name: 'ATS Score', lib: 'Groq', description: 'Scoring the resume against the target role and level.' },
   { id: 'supervisor', name: 'Supervisor', lib: 'LangGraph', description: 'Choosing the next conditional branch.' },
   { id: 'refine_resume', name: 'Refine', lib: 'Groq', description: 'Rewriting weak content before another validation pass.' },
-  { id: 'fetch_job_openings', name: 'Jobs', lib: 'RapidAPI', description: 'Searching for relevant job openings.' },
+  { id: 'fetch_job_openings', name: 'Jobs', lib: 'JSearch + Tavily', description: 'Searching for relevant job openings.' },
   { id: 'draft_email', name: 'Email', lib: 'Groq', description: 'Drafting a tailored outreach email.' },
   { id: 'final', name: 'Final Report', lib: 'Gemini', description: 'Compiling the completed analysis report.' }
 ];
@@ -226,7 +226,7 @@ export default function App() {
       { node: 'supervisor', name: 'LangGraph Supervisor Conditional Edge', log: '[07_SUPERVISOR] Condition: 68 < 80 target threshold. Iteration 1/3 -> Branching to [REFINE].', progress: 85, delay: 4400 },
       { node: 'refine', name: 'Autonomous Resume Refinement', log: '[08_REFINE] LLM rewrite of Experience section. Injecting verified metrics & action-first verbs...', progress: 92, delay: 5200 },
       { node: 'ats2', name: 'Secondary ATS Validation Pass', log: '[09_ATS_RECHECK] Re-evaluated ATS Score: 92/100! Condition satisfied (>= 80). Routing to [JOBS & OUTREACH].', progress: 97, delay: 6000 },
-      { node: 'jobs', name: 'RapidAPI JSearch & Cold Email Agent', log: '[10_FINAL] 3 high-fit jobs fetched. Drafted personalized hiring manager pitch email. State checkpoints saved.', progress: 100, delay: 6700 }
+      { node: 'jobs', name: 'JSearch + Tavily Job Discovery', log: '[10_FINAL] Matching jobs fetched from JSearch and Tavily. Drafted personalized hiring manager pitch email. State checkpoints saved.', progress: 100, delay: 6700 }
     ];
 
     steps.forEach((step) => {
@@ -576,7 +576,7 @@ export default function App() {
                     { label: 'AVERAGE ATS LIFT', value: '+34 pts', sub: 'across 3 refinement iterations' },
                     { label: 'EVALUATION LATENCY', value: '480 ms', sub: 'Groq ultra-fast microservice' },
                     { label: 'GROUNDED ACCURACY', value: '100%', sub: 'strict chunk citation filter' },
-                    { label: 'ACTIVE OPPORTUNITIES', value: '3 Matches', sub: 'RapidAPI JSearch integration' }
+                    { label: 'ACTIVE OPPORTUNITIES', value: '3 Matches', sub: 'JSearch + Tavily integration' }
                   ].map((stat, i) => (
                     <div key={i} className="p-4 rounded-lg bg-[#0D1017] border border-[#1A1F2C]">
                       <div className="font-mono text-[10px] text-zinc-500 tracking-wider">{stat.label}</div>
@@ -805,7 +805,7 @@ export default function App() {
                       </div>
                       <h3 className="font-tech font-bold text-base text-white">Automated Cold Outreach Synthesis</h3>
                       <p className="text-xs text-zinc-400 mt-2 leading-relaxed">
-                        When candidate scores surpass 80 and matching jobs are found via RapidAPI JSearch, the pipeline autonomously synthesizes a tailored email directly addressed to hiring managers.
+                        When candidate scores surpass 80 and matching jobs are found via JSearch or Tavily, the pipeline autonomously synthesizes a tailored email directly addressed to hiring managers.
                       </p>
                     </div>
                     <div className="mt-6 pt-4 border-t border-[#141824] font-mono text-[11px] text-zinc-500">
@@ -842,7 +842,7 @@ export default function App() {
                         { cap: 'Deterministic Micro-Latency Scoring', rt: true, trad: true, gpt: false },
                         { cap: 'FAISS Chunk-Grounded Chat Citations', rt: true, trad: false, gpt: false },
                         { cap: 'State Checkpoints & Crash Recovery', rt: true, trad: false, gpt: false },
-                        { cap: 'Live JSearch API Job Discovery', rt: true, trad: false, gpt: false },
+                        { cap: 'Live JSearch + Tavily Job Discovery', rt: true, trad: false, gpt: false },
                         { cap: 'Autonomous Recruiter Outreach Email', rt: true, trad: false, gpt: false }
                       ].map((row, idx) => (
                         <tr key={idx} className="hover:bg-[#0E1118]">
@@ -882,7 +882,7 @@ export default function App() {
                     },
                     {
                       q: 'What triggers the automated job fetching and recruiter outreach draft?',
-                      a: 'The LangGraph supervisor evaluates state conditions after each scoring pass. Once a candidate achieves ATS >= 80, the supervisor triggers the JSearch node, retrieves up to 3 live roles, and produces a customized recruiter email.'
+                      a: 'The LangGraph supervisor evaluates state conditions after each scoring pass. Once a candidate achieves ATS >= 80, the supervisor triggers job discovery through JSearch and Tavily, then produces a customized recruiter email.'
                     },
                     {
                       q: 'Where are session checkpoints and files persisted?',
@@ -1211,8 +1211,8 @@ export default function App() {
             {/* Matching Job Listings */}
             <div className="mt-6">
               <div className="font-mono text-xs text-zinc-400 mb-3 flex items-center justify-between">
-                <span>MATCHING OPENINGS (RAPIDAPI JSEARCH)</span>
-                <span className="text-emerald-400">{liveJobs.length} VERIFIED OPENINGS</span>
+                <span>MATCHING OPENINGS (RAPIDAPI + TAVILY)</span>
+                <span className="text-emerald-400">{liveJobs.length} JOB RESULTS</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1221,12 +1221,15 @@ export default function App() {
                     <div>
                       <div className="flex justify-between items-start">
                         <span className="font-mono text-[10px] text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
-                          VERIFIED
+                          {job.source || 'RapidAPI JSearch'}
                         </span>
-                        <span className="font-mono text-[10px] text-zinc-500">Live match</span>
+                        <span className="font-mono text-[10px] text-zinc-500">Search result</span>
                       </div>
                       <h4 className="font-tech text-sm font-bold text-white mt-2">{job.title}</h4>
-                      <p className="text-xs text-zinc-400 mt-0.5">{job.company}</p>
+                      <p className="text-xs text-zinc-400 mt-0.5">{job.company || 'Company not listed'}</p>
+                      {job.description && (
+                        <p className="text-xs text-zinc-500 mt-2 line-clamp-3">{job.description}</p>
+                      )}
                     </div>
 
                     <div className="mt-4 pt-3 border-t border-[#141824] flex items-center justify-between">

@@ -20,7 +20,7 @@ The application accepts a PDF resume and a target profile, then runs a stateful 
 - Candidate signal and resume quality analysis
 - Role- and seniority-aware ATS scoring
 - Iterative resume refinement through a supervisor-controlled loop
-- Live job discovery through RapidAPI JSearch
+- Live job discovery through RapidAPI JSearch, supplemented by Tavily web search
 - Automatically generated outreach email
 - SQLite-backed LangGraph checkpoints
 - Resume-specific RAG chat using FAISS and `all-MiniLM-L6-v2`
@@ -155,7 +155,7 @@ supervisor
 | `ats` | Scores resume fit for the requested role and level from 0 to 100 | Groq |
 | `supervisor` | Chooses the next branch based on score and workflow state | Python condition |
 | `refine_resume` | Rewrites resume text to address ATS gaps | Groq |
-| `fetch_job_openings` | Retrieves up to three matching jobs | RapidAPI JSearch |
+| `fetch_job_openings` | Retrieves up to three matching jobs per configured source | RapidAPI JSearch and Tavily |
 | `draft_email` | Creates a role-specific outreach message | Groq |
 | `final` | Creates the final optimization report | Gemini |
 
@@ -213,7 +213,7 @@ ats_score          integer score from 0 to 100
 ats_breakdown      score details and missing keywords
 job_role           requested target role
 job_level          requested seniority level
-job_openings       RapidAPI results
+job_openings       Merged RapidAPI JSearch and Tavily results
 email_draft        generated outreach text
 iteration          refinement iteration counter
 next_action        supervisor branch
@@ -387,6 +387,7 @@ Create `.env` in the repository root:
 GOOGLE_API_KEY=your_google_api_key
 GROQ_API_KEY=your_groq_api_key
 RAPID_API_KEY=your_rapid_api_key
+TAVILY_API_KEY=your_tavily_api_key
 BASE_ROOT=E:/resume_talk
 DEBUG=true
 SQLITE_DB_NAME=resume_checkpoints.db
@@ -399,6 +400,7 @@ Provider usage:
 | `GOOGLE_API_KEY` | Gemini 3.5 Flash-Lite parsing, evaluation, final report, and RAG answers |
 | `GROQ_API_KEY` | ATS scoring, resume refinement, and email drafting |
 | `RAPID_API_KEY` | JSearch job discovery |
+| `TAVILY_API_KEY` | Optional supplemental web search for relevant job listings; JSearch still runs without it |
 | `BASE_ROOT` | Project-relative storage paths |
 | `SQLITE_DB_NAME` | SQLite filename under `checkpoints/` |
 | `DEBUG` | Development logging/config output |
@@ -413,6 +415,7 @@ For the deployed backend, add the variables in the Space's **Settings → Variab
 GOOGLE_API_KEY
 GROQ_API_KEY
 RAPID_API_KEY
+TAVILY_API_KEY
 ```
 
 Paste only the raw key value. Do not include surrounding quotes, backticks, spaces, or the variable name. For example, use `AIza...`, not `"AIza..."` or `GOOGLE_API_KEY=AIza...`. The backend trims whitespace and accidental surrounding quotes, but the secret should still be entered as a raw value.

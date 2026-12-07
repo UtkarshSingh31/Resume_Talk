@@ -53,6 +53,7 @@ cd resume-talk-backend
    GOOGLE_API_KEY = your-actual-key
    GROQ_API_KEY = your-actual-key
    RAPID_API_KEY = your-actual-key
+   TAVILY_API_KEY = your-actual-key
    DEBUG = false
    ```
 5. Click "Save"

@@ -185,29 +185,104 @@ Return only the new raw_text string.
         "recommendations": state.get("recommendations", []) + [f"Refined iteration {iteration}"]
     }
 
-def fetch_job_openings(state: ResumeState):
+def _search_rapidapi_jobs(query: str) -> list:
     url = "https://jsearch.p.rapidapi.com/search"
-    query = f"{state.get('job_role', '')} {state.get('job_level', '')} India"
     params = {"query": query, "page": "1", "num_pages": "3"}
     headers = {
         "X-RapidAPI-Key": settings.RAPID_API_KEY,
         "X-RapidAPI-Host": "jsearch.p.rapidapi.com"
     }
-    try:
-        response = requests.get(url, headers=headers, params=params, timeout=15)
-        response.raise_for_status()
-        payload = response.json()
-        jobs = payload.get("data", [])[:3]
-        formatted = [{"title": j.get("job_title"), "company": j.get("employer_name"), "link": j.get("job_apply_link")} for j in jobs]
-        return {"job_openings": formatted, "jobs_fetched": True}
-    except (requests.RequestException, ValueError) as exc:
-        message = f"Job search unavailable: {exc}"
-        return {
-            "job_openings": [],
-            "jobs_fetched": True,
-            "job_error": message,
-            "warnings": state.get("warnings", []) + [message],
+    response = requests.get(url, headers=headers, params=params, timeout=15)
+    response.raise_for_status()
+    payload = response.json()
+    if not isinstance(payload, dict) or not isinstance(payload.get("data", []), list):
+        raise ValueError("RapidAPI returned an invalid job-search response.")
+    return [
+        {
+            "title": job.get("job_title"),
+            "company": job.get("employer_name"),
+            "link": job.get("job_apply_link"),
+            "source": "RapidAPI JSearch",
         }
+        for job in payload.get("data", [])[:3]
+        if isinstance(job, dict)
+    ]
+
+
+def _search_tavily_jobs(query: str) -> list:
+    response = requests.post(
+        "https://api.tavily.com/search",
+        json={
+            "api_key": settings.TAVILY_API_KEY,
+            "query": f"{query} jobs hiring",
+            "topic": "general",
+            "search_depth": "basic",
+            "max_results": 3,
+        },
+        timeout=15,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    if not isinstance(payload, dict) or not isinstance(payload.get("results", []), list):
+        raise ValueError("Tavily returned an invalid search response.")
+    return [
+        {
+            "title": result.get("title"),
+            "company": "",
+            "link": result.get("url"),
+            "description": result.get("content", ""),
+            "source": "Tavily",
+        }
+        for result in payload.get("results", [])[:3]
+        if isinstance(result, dict) and result.get("url")
+    ]
+
+
+def fetch_job_openings(state: ResumeState):
+    query = f"{state.get('job_role', '')} {state.get('job_level', '')} India"
+    jobs = []
+    warnings = list(state.get("warnings", []))
+    errors = []
+
+    if settings.RAPID_API_KEY:
+        try:
+            jobs.extend(_search_rapidapi_jobs(query))
+        except (requests.RequestException, ValueError) as exc:
+            message = f"RapidAPI job search unavailable: {exc}"
+            warnings.append(message)
+            errors.append(message)
+    else:
+        warnings.append("RapidAPI job search skipped: RAPID_API_KEY is not configured.")
+
+    if settings.TAVILY_API_KEY:
+        try:
+            jobs.extend(_search_tavily_jobs(query))
+        except (requests.RequestException, ValueError) as exc:
+            message = f"Tavily job search unavailable: {exc}"
+            warnings.append(message)
+            errors.append(message)
+    else:
+        warnings.append("Tavily supplemental search skipped: TAVILY_API_KEY is not configured.")
+
+    unique_jobs = []
+    seen_links = set()
+    for job in jobs:
+        link = job.get("link")
+        normalized_link = link.rstrip("/") if isinstance(link, str) and link else None
+        if normalized_link and normalized_link in seen_links:
+            continue
+        if normalized_link:
+            seen_links.add(normalized_link)
+        unique_jobs.append(job)
+
+    result = {
+        "job_openings": unique_jobs,
+        "jobs_fetched": True,
+        "warnings": warnings,
+    }
+    if errors:
+        result["job_error"] = "; ".join(errors)
+    return result
 
 def draft_email(state: ResumeState):
     if state.get("ats_score", 0) < 80 or not state.get("job_openings"):

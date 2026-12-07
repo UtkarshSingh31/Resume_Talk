@@ -32,6 +32,7 @@ Go to Space Settings → Repository secrets → Add:
 - GOOGLE_API_KEY
 - GROQ_API_KEY  
 - RAPID_API_KEY
+- TAVILY_API_KEY
 - DEBUG=false
 
 ## 6️⃣ Done! ✅
