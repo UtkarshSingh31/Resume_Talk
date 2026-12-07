@@ -39,6 +39,7 @@ When prompted for password, use your HF token.
    - `GOOGLE_API_KEY` = your key
    - `GROQ_API_KEY` = your key
    - `RAPID_API_KEY` = your key
+   - `TAVILY_API_KEY` = your key
    - `DEBUG` = false
 
 ### Step 5: Done! ✅
@@ -111,6 +112,7 @@ A: Yes! HF Spaces free tier is 2 CPUs + 16GB RAM (better than Render)
 - GOOGLE_API_KEY: https://console.cloud.google.com/
 - GROQ_API_KEY: https://console.groq.com/
 - RAPID_API_KEY: https://rapidapi.com/
+- TAVILY_API_KEY: https://tavily.com/
 
 **Q: Can I use a custom domain?**
 A: Yes, but that requires HF Pro ($9/mo). The default space URL is free.
