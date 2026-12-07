@@ -40,7 +40,7 @@ NODE_INFO = {
     "ats": ("ATS scoring", "Score the resume against the requested role and seniority."),
     "supervisor": ("Supervisor routing", "Choose refinement, job discovery, outreach, or finalization."),
     "refine_resume": ("Resume refinement", "Rewrite weak resume content before another ATS validation pass."),
-    "fetch_job_openings": ("Job discovery", "Query JSearch for role-relevant openings."),
+    "fetch_job_openings": ("Job discovery", "Search JSearch and Tavily for role-relevant openings."),
     "draft_email": ("Outreach drafting", "Draft a concise application email for the best matching job."),
     "final": ("Final report", "Summarize the completed analysis into the report shown in the UI."),
 }

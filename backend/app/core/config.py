@@ -42,6 +42,7 @@ class Settings:
     GOOGLE_API_KEY: Optional[str] = get_secret("GOOGLE_API_KEY")
     GROQ_API_KEY: Optional[str] = get_secret("GROQ_API_KEY")
     RAPID_API_KEY: Optional[str] = get_secret("RAPID_API_KEY")
+    TAVILY_API_KEY: Optional[str] = get_secret("TAVILY_API_KEY")
 
     # === App settings ===
     PROJECT_NAME: str = "Resume Optimizer API"
