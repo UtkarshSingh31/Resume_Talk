@@ -3,6 +3,7 @@ import re
 import requests
 from datetime import datetime
 from json import JSONDecodeError
+from urllib.parse import urlsplit
 from app.core.models.resume_state import ResumeState
 from app.core.utils.pdf import extract_text_from_pdf
 from langchain_google_genai.chat_models import ChatGoogleGenerativeAI
@@ -203,10 +204,23 @@ def _search_rapidapi_jobs(query: str) -> list:
             "company": job.get("employer_name"),
             "link": job.get("job_apply_link"),
             "source": "RapidAPI JSearch",
+            "result_type": "job_listing",
         }
         for job in payload.get("data", [])[:3]
         if isinstance(job, dict)
+        and job.get("job_title")
+        and _is_http_url(job.get("job_apply_link"))
     ]
+
+
+def _is_http_url(value: str) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return False
+    return parsed.scheme in {"http", "https"} and bool(parsed.netloc) and not parsed.username and not parsed.password
 
 
 def _search_tavily_jobs(query: str) -> list:
@@ -231,10 +245,13 @@ def _search_tavily_jobs(query: str) -> list:
             "company": "",
             "link": result.get("url"),
             "description": result.get("content", ""),
-            "source": "Tavily",
+            "source": "Tavily web search",
+            "result_type": "web_result",
         }
         for result in payload.get("results", [])[:3]
-        if isinstance(result, dict) and result.get("url")
+        if isinstance(result, dict)
+        and result.get("title")
+        and _is_http_url(result.get("url"))
     ]
 
 
@@ -285,10 +302,24 @@ def fetch_job_openings(state: ResumeState):
     return result
 
 def draft_email(state: ResumeState):
-    if state.get("ats_score", 0) < 80 or not state.get("job_openings"):
+    if state.get("ats_score", 0) < 80:
         return {"email_draft": "Score too low or no jobs — no draft", "emails_drafted": state.get("emails_drafted", 0) + 1}
-    
-    job = state.get("job_openings")[0]
+
+    job = next(
+        (
+            opening
+            for opening in state.get("job_openings", [])
+            if opening.get("result_type") == "job_listing"
+            and opening.get("company")
+        ),
+        None,
+    )
+    if job is None:
+        return {
+            "email_draft": "No structured job listing with an employer name was available for an outreach draft.",
+            "emails_drafted": state.get("emails_drafted", 0) + 1,
+        }
+
     prompt = """
 Draft short email for {job_role} at {company}.
 
